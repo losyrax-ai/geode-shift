@@ -1,0 +1,10 @@
+# Cache de Godot, refait tout seul à l'ouverture
+.godot/
+# Le jeu d'origine et son code récupéré appartiennent à leur auteur : pas dans ce dépôt
+/Geode Shift.exe
+/source-recuperee/
+# Exports et fichiers du système
+/build/
+*.tmp
+Thumbs.db
+.DS_Store

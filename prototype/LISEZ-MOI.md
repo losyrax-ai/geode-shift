@@ -34,3 +34,10 @@ sh tests/tout.sh chemin/vers/Godot_console.exe dossier_de_sortie
 ```
 
 Ce script teste les règles, le parcours complet du joueur, et fait jouer sept semaines à un robot.
+
+## Fabriquer l'exécutable Windows
+
+```
+Godot_console.exe --headless --path prototype --export-pack Windows chemin/complet/jeu.pck
+node prototype/outils/faire_exe.mjs Godot.exe jeu.pck "Geode Shift Prototype.exe"
+```

@@ -6,6 +6,10 @@ Le concept de départ vient d'un jeu du même nom fait par un ami.
 
 ## Jouer
 
+Sous Windows, sans rien installer : télécharge l'exécutable dans les [Releases](../../releases).
+
+Depuis le code :
+
 1. Installe [Godot 4.8](https://godotengine.org/download).
 2. Dans Godot, importe `prototype/project.godot`, puis appuie sur F5.
 

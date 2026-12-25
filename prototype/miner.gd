@@ -13,6 +13,7 @@ const HURT_SPEED := 21.0
 signal landed(speed: float)
 signal jumped
 signal stepped
+signal bounced
 
 var pos := Vector2(Model.SHAFT, -1.0)
 var vel := Vector2.ZERO
@@ -25,6 +26,11 @@ var agility := 1.0
 var stun := 0.0
 var swing_time := 0.0
 var aim := Vector2.RIGHT
+var boost := 1.0 # café, coach : tout va plus vite
+var slow := 0.0 # secondes englué
+var floaty := false # le Perché : on flotte
+var mud_proof := false
+var ground := 0 # genre du bloc sous les pieds
 
 var _coyote := 0.0
 var _jump_buffer := 0.0
@@ -101,10 +107,17 @@ func tick(dt: float, move: Vector2, jump: bool, model: Model, weight: float, cag
 	if stun > 0.0:
 		move = Vector2.ZERO
 		_jump_buffer = 0.0
-	var ease := lerpf(1.0, 0.34, clampf(weight, 0.0, 1.0)) * agility
+	slow = maxf(0.0, slow - dt)
+	var ease := lerpf(1.0, 0.34, clampf(weight, 0.0, 1.0)) * agility * boost
 	swimming = model.water_at(cell()) > 0.4
-	var speed := 5.2 * ease * (0.7 if swimming else 1.0)
-	vel.x = move_toward(vel.x, move.x * speed, dt * (60.0 if on_floor else 34.0))
+	ground = model.kind_at(Vector2i(floori(pos.x + 0.5), floori(pos.y + HALF.y + 0.6))) if on_floor else Model.EMPTY
+	var sticky := (ground == Model.SLIME or slow > 0.0) and not mud_proof
+	var speed := 5.2 * ease * (0.7 if swimming else 1.0) * (0.5 if sticky else 1.0)
+	# Sur la glace on ne freine presque pas : il faut anticiper.
+	var grip := 60.0 if on_floor else 34.0
+	if ground == Model.ICE:
+		grip = 7.0 if absf(move.x) < 0.2 else 16.0
+	vel.x = move_toward(vel.x, move.x * speed, dt * grip)
 	if absf(move.x) > 0.2:
 		facing = signf(move.x)
 	riding = on_floor and absf(pos.x - Model.SHAFT) < 1.3 and absf(pos.y + HALF.y - cage - 0.5) < 0.12
@@ -116,11 +129,11 @@ func tick(dt: float, move: Vector2, jump: bool, model: Model, weight: float, cag
 	elif swimming:
 		vel.y = move_toward(vel.y, 1.6 + move.y * 4.2 * ease, dt * 22.0)
 	else:
-		vel.y = minf(vel.y + GRAVITY * dt, FALL_LIMIT)
+		vel.y = minf(vel.y + GRAVITY * model.gravity * (0.55 if floaty else 1.0) * dt, FALL_LIMIT * (0.6 if floaty else 1.0))
 		if (wall_left and move.x < -0.3 or wall_right and move.x > 0.3) and vel.y > 2.6:
 			vel.y = move_toward(vel.y, 2.6, dt * 90.0)
 	if _jump_buffer > 0.0 and (_coyote > 0.0 or climbing or swimming):
-		vel.y = -9.0 * lerpf(1.0, 0.72, clampf(weight, 0.0, 1.0)) * sqrt(agility)
+		vel.y = -9.0 * lerpf(1.0, 0.72, clampf(weight, 0.0, 1.0)) * sqrt(agility) * (0.8 if sticky else 1.0)
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		jumped.emit()
@@ -153,8 +166,15 @@ func _move(dt: float, model: Model, cage: float) -> void:
 			pos.y = floor_line - HALF.y
 		elif _blocked(model, next):
 			if vel.y > 0.0:
-				_touch_down(was_on_floor)
+				var under := model.kind_at(Vector2i(floori(pos.x + 0.5), floori(next.y + HALF.y + 0.5)))
 				pos.y = floorf(next.y + HALF.y + 0.5) - 0.5 - HALF.y - 0.0005
+				if under == Model.SHROOM and vel.y > 2.0:
+					# Un champignon rose : on rebondit plus haut qu'on n'est tombé.
+					vel.y = -minf(15.0, maxf(11.0, vel.y * 0.95))
+					_squash = 0.5
+					bounced.emit()
+					continue
+				_touch_down(was_on_floor)
 			vel.y = 0.0
 		else:
 			pos = next

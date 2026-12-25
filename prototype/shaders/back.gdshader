@@ -3,6 +3,8 @@ shader_type spatial;
 
 uniform vec3 tints[5] : source_color;
 uniform float rows[5];
+// Fenêtres percées dans le fond : centre (x, y) et demi-taille (z, w).
+uniform vec4 holes[6];
 varying vec3 wp;
 
 // Hachage entier : la version à base de sinus laisse des joints visibles sur certaines cartes.
@@ -23,6 +25,9 @@ float noise(vec2 p) {
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 void fragment() {
+	for (int i = 0; i < 6; i++) {
+		if (holes[i].z > 0.0 && abs(wp.x - holes[i].x) < holes[i].z && abs(wp.y - holes[i].y) < holes[i].w) { discard; }
+	}
 	float n = noise(wp.xy * 0.9) * 0.5 + noise(wp.xy * 3.7) * 0.3 + noise(wp.xy * 11.0) * 0.2;
 	float ledge = smoothstep(0.42, 0.5, noise(wp.xy * vec2(0.8, 2.2) + 90.0));
 	float depth = -wp.y + (noise(wp.xy * 0.7 + 50.0) - 0.5) * 4.0;

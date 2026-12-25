@@ -27,7 +27,7 @@ func _init(level: int = 1, seed_value: int = 1) -> void:
 
 func think(shift: Node3D) -> Dictionary:
 	var miner: Node3D = shift.miner
-	var out := { "move": Vector2.ZERO, "aim": Vector2.RIGHT, "mine": false, "tap": false, "jump": false, "grab": false, "pat": false, "whistle": false }
+	var out := { "move": Vector2.ZERO, "aim": Vector2.RIGHT, "mine": false, "tap": false, "jump": false, "grab": false, "pat": false, "whistle": false, "use": "" }
 	if shift.helmet_gone > 0.0 or rng.randf() < 0.004:
 		out.pat = not shift.carried.is_empty()
 	for geode in shift.carried:
@@ -49,7 +49,13 @@ func think(shift: Node3D) -> Dictionary:
 	if shift.elapsed < 9.0 + deep * 0.12 and shift.in_cage() and shift.cage < deep * [0.55, 0.75, 0.9][skill]:
 		out.move.y = 1.0
 		return out
-	var home: bool = shift.time_left < [30.0, 40.0, 32.0][skill] or shift.carried.size() >= shift.capacity()
+	# Plus on est loin et profond, plus il faut partir tôt.
+	var margin: float = [30.0, 40.0, 32.0][skill] + absf(miner.pos.x - Model.SHAFT) * 0.8 + maxf(0.0, miner.pos.y - deep) * 2.2
+	var home: bool = shift.time_left < margin or shift.carried.size() >= shift.capacity()
+	if shift.hp <= 1 and int(shift.items.get("sandwich", 0)) > 0 and shift.hp < shift.max_hp:
+		out.use = "sandwich"
+	elif shift.time_left < 14.0 and not shift.in_cage() and int(shift.items.get("fusee", 0)) > 0:
+		out.use = "fusee"
 	if home:
 		if shift.in_cage():
 			if shift.time_left < 45.0:
@@ -126,7 +132,10 @@ func _walk(shift: Node3D, to: Vector2, out: Dictionary) -> Dictionary:
 	var model: Model = shift.model
 	out.aim = Vector2(next) - miner.pos
 	if model.solid(next):
-		if way.x == 0 and absf(miner.pos.x - next.x) > 0.12:
+		if way.y < 0 and not miner.on_floor and (model.solid(here + Vector2i.LEFT) != model.solid(here + Vector2i.RIGHT)):
+			# Accroché à une paroi sous un plafond : rester collé au mur, sinon on retombe.
+			out.move.x = -0.7 if model.solid(here + Vector2i.LEFT) else 0.7
+		elif way.x == 0 and absf(miner.pos.x - next.x) > 0.12:
 			out.move.x = clampf((next.x - miner.pos.x) * 4.0, -1.0, 1.0)
 		var hit: Vector2i = shift.find_target(out.aim)
 		if hit.x < 0 or model.breakable(hit):

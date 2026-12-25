@@ -14,15 +14,38 @@ const HINTS := {
 	"croise": "Frappe quand les deux se retrouvent.",
 	"negocie": "La force ne sert à rien. Trouve les mots.",
 }
-const TALKS := [
-	{ "ask": "Pourquoi m'ouvrirais-je pour un stagiaire ?", "good": "Parce que tu sais tout, et moi rien.", "bad": ["Parce que j'ai un marteau.", "Parce que le chef l'a dit."] },
-	{ "ask": "Dis-moi : qui creusait mieux, avant ?", "good": "Tout le monde. Surtout toi.", "bad": ["Moi, je creuse très bien.", "Avant, c'était pareil."] },
-	{ "ask": "Que penses-tu de mes conseils ?", "good": "Ils sont profonds. Littéralement.", "bad": ["Un sur trois est faux.", "Quels conseils ?"] },
-	{ "ask": "J'ai 400 millions d'années. Je les fais ?", "good": "On t'en donnerait à peine 200.", "bad": ["Oui, un peu sur les bords.", "C'est quoi, un million ?"] },
-]
+## Chaque géode qui s'ouvre « à la parole » a ses propres questions. Une seule bonne réponse : celle qu'elle veut entendre.
+const TALKS := {
+	"jarder": [
+		{ "ask": "Pourquoi m'ouvrirais-je pour un stagiaire ?", "good": "Parce que tu sais tout, et moi rien.", "bad": ["Parce que j'ai un marteau.", "Parce que le chef l'a dit."] },
+		{ "ask": "Dis-moi : qui creusait mieux, avant ?", "good": "Tout le monde. Surtout toi.", "bad": ["Moi, je creuse très bien.", "Avant, c'était pareil."] },
+		{ "ask": "Que penses-tu de mes conseils ?", "good": "Ils sont profonds. Littéralement.", "bad": ["Un sur trois est faux.", "Quels conseils ?"] },
+		{ "ask": "J'ai 400 millions d'années. Je les fais ?", "good": "On t'en donnerait à peine 200.", "bad": ["Oui, un peu sur les bords.", "C'est quoi, un million ?"] },
+		{ "ask": "De mon temps, on ouvrait les géodes avec les dents. Et toi ?", "good": "Avec respect. Et un peu de peur.", "bad": ["Avec un tutoriel.", "J'ai plus de dents, la mine les a prises."] },
+	],
+	"silex": [
+		{ "ask": "Camarade ! À qui appartient la mine ?", "good": "À ceux qui la creusent.", "bad": ["À Gravats & Fils.", "À la banque, surtout."] },
+		{ "ask": "Je ne m'ouvre pas pour un jaune. Tu es syndiqué ?", "good": "Depuis ma naissance, camarade.", "bad": ["C'est payant ?", "Je suis en période d'essai."] },
+		{ "ask": "Quelle est la seule réponse à un quota injuste ?", "good": "La grève. Avec merguez.", "bad": ["Des heures sup.", "Un mail poli au Chef."] },
+		{ "ask": "Le Chef dit que je suis un agitateur. Ton avis ?", "good": "C'est le plus beau compliment du métier.", "bad": ["Il a pas tort.", "Je préfère ne pas me mouiller."] },
+	],
+	"complotiste": [
+		{ "ask": "Qui t'envoie ? Réfléchis bien.", "good": "Personne. Justement. C'est louche, non ?", "bad": ["Le Chef.", "Je sais pas, je clique où on me dit."] },
+		{ "ask": "La mine est plate. Tu es d'accord ?", "good": "Évidemment. On nous cache la bordure.", "bad": ["Elle est en 3D, là.", "C'est une grille de 45 sur 84."] },
+		{ "ask": "Tu sens qu'on nous observe ?", "good": "Oui. Quelqu'un tient une souris.", "bad": ["Non, on est seuls.", "C'est juste ma lampe."] },
+		{ "ask": "Pourquoi les géodes parlent, d'après toi ?", "good": "Pour qu'on ne pose pas la question.", "bad": ["Parce que c'est un jeu.", "Pour vendre des peluches."] },
+	],
+	"drh": [
+		{ "ask": "Où vous voyez-vous dans cinq ans ?", "good": "Ici. Plus bas. Avec le sourire.", "bad": ["À votre place.", "En arrêt maladie."] },
+		{ "ask": "Citez-moi votre plus grand défaut.", "good": "Je travaille trop. Gratuitement.", "bad": ["Je vole des stylos.", "Je lis mon contrat."] },
+		{ "ask": "Que pensez-vous de la politique salariale ?", "good": "Quel salaire ? Je suis comblé.", "bad": ["Elle est illégale.", "J'en ai parlé au Camarade Silex."] },
+		{ "ask": "Un collègue pleure dans les toilettes. Que faites-vous ?", "good": "Je lui rappelle le quota, avec bienveillance.", "bad": ["Je le console.", "Je pleure avec lui."] },
+	],
+}
 const NOTES := [1.0, 1.26, 1.498, 2.0]
 
 var sfx: Node
+var geode_id := "jarder"
 var mode := "jauge"
 var time := 0.0
 var zone := 0.5
@@ -38,6 +61,7 @@ var replies: BoxContainer
 
 func start(geode: String, sound: Node) -> void:
 	sfx = sound
+	geode_id = geode
 	mode = Data.GEODES[geode].open
 	zone = randf_range(0.3, 0.8)
 	custom_minimum_size = Vector2(460, 150)
@@ -50,16 +74,17 @@ func start(geode: String, sound: Node) -> void:
 
 func _ask() -> void:
 	custom_minimum_size.y = 240
-	var talk: Dictionary = TALKS[randi_range(0, TALKS.size() - 1)]
+	var lines: Array = TALKS.get(geode_id, TALKS.jarder)
+	var talk: Dictionary = lines[randi_range(0, lines.size() - 1)]
 	hint.text = "« %s »" % talk.ask
-	hint.add_theme_color_override("font_color", Data.GEODES.jarder.light)
+	hint.add_theme_color_override("font_color", Data.GEODES[geode_id].light)
 	replies = Ui.stack(self, 8)
 	replies.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	replies.offset_top = 40
 	var choices: Array = [talk.good] + talk.bad
 	choices.shuffle()
 	for choice: String in choices:
-		Ui.button(replies, choice, func(): _finish(1.4 if choice == talk.good else 0.75, "Flattée" if choice == talk.good else "Vexée"))
+		Ui.button(replies, choice, func(): _finish(1.4 if choice == talk.good else 0.75, "Conquise" if choice == talk.good else "Vexée"))
 	replies.get_child(0).grab_focus()
 
 

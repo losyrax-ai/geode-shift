@@ -36,6 +36,9 @@ func _compute_cost(from: Vector2i, to: Vector2i) -> float:
 			cost += 14.0
 	elif to.y > from.y:
 		cost = maxf(0.7, cost - 0.3)
+	elif kind == Model.EMPTY and not model.solid(to + Vector2i.DOWN) and not model.solid(to + Vector2i.DOWN * 2):
+		# Marcher dans le vide ne marche pas : dans une grande salle, on longe le sol jusqu'à un mur.
+		cost += 9.0
 	if absi(to.x - Model.SHAFT) <= 1 and to.y <= model.lift_row and to.y != cage_row:
 		cost += 25.0
 	return cost

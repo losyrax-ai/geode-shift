@@ -15,6 +15,8 @@ var columns := 0
 var water_mesh: MultiMesh
 var falling_mesh: MultiMesh
 var mark_light: OmniLight3D
+var back: ShaderMaterial
+var holes: Array[Vector4] = []
 var _dirty: Dictionary = { }
 var _jolts: Dictionary = { }
 var _levels: Dictionary = { }
@@ -46,7 +48,7 @@ func setup(mine: Model) -> void:
 	_make_border(mesh, rock)
 	var drop := BoxMesh.new()
 	drop.size = Vector3.ONE
-	var liquid := Shapes.material(Color(0.2, 0.55, 0.85, 0.5), 0.05, 0.1)
+	var liquid := Shapes.material(Data.biome().water, 0.05, 0.1)
 	liquid.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water_mesh = _multi(drop, Model.MAX_WATER_CELLS + 40, liquid)
 	water_mesh.visible_instance_count = 0
@@ -79,15 +81,34 @@ func _make_back() -> void:
 	wall.shader = preload("res://shaders/back.gdshader")
 	var tints: Array[Color] = []
 	var rows := PackedFloat32Array()
-	for layer: Dictionary in Data.STRATA:
+	for layer: Dictionary in Data.strata():
 		tints.append(layer.color)
 		rows.append(layer.row)
 	wall.set_shader_parameter("tints", tints)
 	wall.set_shader_parameter("rows", rows)
+	back = wall
+	_send_holes()
 	var mesh := PlaneMesh.new()
 	mesh.orientation = PlaneMesh.FACE_Z
 	mesh.size = Vector2(Model.W + 40, Model.H + 20)
 	Shapes.piece(self, mesh, Vector3(Model.W * 0.5, 0.5 - (Model.H + 20) * 0.5, -0.62), wall)
+
+
+func _send_holes() -> void:
+	var list: Array[Vector4] = []
+	list.assign(holes)
+	while list.size() < 6:
+		list.append(Vector4(0, 0, 0, 0))
+	back.set_shader_parameter("holes", list)
+
+
+## Perce le fond derrière une salle secrète : on voit la vitrine cachée derrière.
+func open_window(center: Vector2i) -> Vector3:
+	var origin := Vector3(center.x, -center.y + 0.5, -0.62)
+	if holes.size() < 6:
+		holes.append(Vector4(origin.x, origin.y, Model.ROOM.x + 0.5, Model.ROOM.y))
+		_send_holes()
+	return origin
 
 
 ## De la roche tout autour : on ne voit jamais le vide au bord de la mine.
@@ -101,7 +122,7 @@ func _make_border(mesh: Mesh, rock: Material) -> void:
 	for i in range(cells.size()):
 		multi.set_instance_transform(i, Transform3D(Basis.IDENTITY, at(cells[i])))
 		multi.set_instance_color(i, _tint(cells[i]))
-		multi.set_instance_custom_data(i, Color(0, 0, 0, Model.WALL / 8.0))
+		multi.set_instance_custom_data(i, Color(0, 0, 0, Model.WALL / 16.0))
 
 
 func _draw_cell(cell: Vector2i) -> void:
@@ -121,14 +142,14 @@ func _draw_cell(cell: Vector2i) -> void:
 	chunk.set_instance_transform(slot, Transform3D(Basis.IDENTITY, at(cell) + offset))
 	chunk.set_instance_color(slot, _tint(cell))
 	var damage := 1.0 - model.hp[i] / maxf(model.max_hp[i], 0.01) if kind != Model.WALL else 0.0
-	chunk.set_instance_custom_data(slot, Color(damage, 1.0 if model.wet.has(i) else 0.0, 1.0 if model.burn.has(i) else 0.0, kind / 8.0))
+	chunk.set_instance_custom_data(slot, Color(damage, 1.0 if model.wet.has(i) else 0.0, 1.0 if model.burn.has(i) else 0.0, kind / 16.0))
 
 
 func _tint(cell: Vector2i) -> Color:
 	var color: Color = Data.stratum(cell.y).color
 	var next := Data.stratum_index(mini(cell.y + 2, Model.H - 1))
 	if next != Data.stratum_index(cell.y):
-		color = color.lerp(Data.STRATA[next].color, 0.4)
+		color = color.lerp(Data.strata()[next].color, 0.4)
 	var shade := 0.86 + 0.28 * fposmod(sin(cell.x * 12.9 + cell.y * 78.2) * 437.5, 1.0)
 	color = Color(color.r * shade, color.g * shade, color.b * shade)
 	return color.darkened(0.55) if model.kind_at(cell) == Model.WALL else color
@@ -152,7 +173,7 @@ func update(delta: float, mark: Vector2i) -> void:
 		var rock: Dictionary = model.falling[k]
 		falling_mesh.set_instance_transform(k, Transform3D(Basis(Vector3.FORWARD, _time * 1.5 + k), at(Vector2(rock.x, rock.y))))
 		falling_mesh.set_instance_color(k, _tint(Vector2i(rock.x, clampi(roundi(rock.y), 0, Model.H - 1))))
-		falling_mesh.set_instance_custom_data(k, Color(0.2, 0, 0, Model.LOOSE / 8.0))
+		falling_mesh.set_instance_custom_data(k, Color(0.2, 0, 0, Model.LOOSE / 16.0))
 	_update_water(delta)
 	mark_light.visible = model.breakable(mark)
 	if mark_light.visible:
